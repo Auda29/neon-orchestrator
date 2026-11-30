@@ -9,10 +9,10 @@ A lean, cross-harness Agent Skill for **Antigravity**, **Claude Code**, **Codex*
 | Role | Model | Default Effort | Scope |
 | :--- | :--- | :--- | :--- |
 | **Coordinator & Co-Reviewer** | Active agent (recommended: **Gemini 4 Neon**) | **`high`** (always `high` for Neon 4) | Coordinates, reviews independently, arbitrates findings, makes decisions — no direct production coding |
-| **Implementer** | `gpt-6.2-sol` (`codex`) | **`xhigh`** (`high` only for small tasks) | Implementation, tests, verification, agreed review fixes |
+| **Implementer** | `gpt-6.2-sol` (`codex`) | **`xhigh`** (`high` only for small slices) | Implementation, tests, verification, agreed review fixes |
 | **Independent Reviewer** | `gpt-6.2-astra` (`codex`) | **`high`** | Fresh, read-only review per round |
 
-*Refusal fallback: if a `6.2` worker refuses a delegated instruction due to copyright or internal policy rules, retry only that step with its predecessor (`gpt-6.1-sol` / `gpt-6-astra`) and then switch back to `6.2` for subsequent steps.*
+*Refusal fallback: if a `6.2` worker refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry only that step with its predecessor (`gpt-6.1-sol` / `gpt-6-astra`) and then switch back to `6.2` for subsequent steps.*
 
 ```mermaid
 flowchart LR
