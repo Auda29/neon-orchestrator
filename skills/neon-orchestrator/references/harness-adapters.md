@@ -1,11 +1,14 @@
 # Harness Dispatch Reference
 
-Pick the first available backend. Never silently substitute models if `gpt-6.2-sol` or `gpt-6.2-astra` is unavailable. Only when a `6.2` model refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry that single step with its predecessor at the same effort (`gpt-6.2-sol` → `gpt-6.1-sol`, `gpt-6.2-astra` → `gpt-6-astra`), then switch back to `6.2` for all subsequent steps.
+Pick the first available backend. Never silently substitute unapproved models. Approved fallbacks only:
+- **Refusal fallback (single step)**: when a `6.2` model refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry only that step with its predecessor at the same effort (`gpt-6.2-sol` → `gpt-6.1-sol`, `gpt-6.2-astra` → `gpt-6-astra`), then switch back to `6.2`.
+- **Codex-unavailable / 0 % Codex fallback (Antigravity)**: when Codex is unavailable (disabled, missing, out of quota/rate-limited, or outage) or the user requests a Codex-free run, notify the user and use the Antigravity targets below (`gemini-4-neon` Implementer + `claude-opus-5-5` Reviewer, both `thought_level: "high"`). If `claude-opus-5-5` also hits a limit or is unavailable (e.g., Antigravity third-party limits), notify the user and use a fresh read-only `gemini-4-neon` (`thought_level: "high"`) reviewer instead.
 
 ## 1. T3 Code (`delegate_task`) — Antigravity, Claude Code, Codex
 
 Call `orchestrator_capabilities` once per thread first. Always use `mode: "async"` (no polling) and a **new** `delegate_task` per review round (never `t3_thread_send`).
 
+**Default Codex targets:**
 - **Implementer (`gpt-6.2-sol`)** — `role: "implementation"`, `isolation: "shared"` (or `"worktree"` for independent parallel slices):
   ```json
   { "providerInstanceId": "codex", "model": "gpt-6.2-sol", "options": { "reasoningEffort": "xhigh" } }
@@ -16,7 +19,18 @@ Call `orchestrator_capabilities` once per thread first. Always use `mode: "async
   { "providerInstanceId": "codex", "model": "gpt-6.2-astra", "options": { "reasoningEffort": "high" } }
   ```
 
-*(If `T3_ACP_MCP_NODE` is set while MCP tools are absent, use T3 Code's `acp-mcp-call` fallback.)*
+**Antigravity fallback targets (0 % Codex):**
+- **Implementer (`gemini-4-neon`)** — `role: "implementation"`, `isolation: "shared"` (or `"worktree"` for independent parallel slices):
+  ```json
+  { "providerInstanceId": "antigravity", "model": "gemini-4-neon", "options": { "thought_level": "high" } }
+  ```
+- **Reviewer (`claude-opus-5-5`)** — `role: "review"`, `isolation: "shared"`, instruct strictly read-only:
+  ```json
+  { "providerInstanceId": "antigravity", "model": "claude-opus-5-5", "options": { "thought_level": "high" } }
+  ```
+  *(If `claude-opus-5-5` hits a limit or is unavailable — e.g., Antigravity third-party limits — notify the user and dispatch a fresh read-only `gemini-4-neon` reviewer with `{ "providerInstanceId": "antigravity", "model": "gemini-4-neon", "options": { "thought_level": "high" } }`.)*
+
+*(If `T3_ACP_MCP_NODE` is set while MCP tools are absent, use T3 Code's `acp-mcp-call` fallback. Outside T3 Code, if neither Codex nor model-targeted Antigravity delegation is available, stop and escalate to the user.)*
 
 ## 2. Standalone Codex (`spawn_agent` or `codex exec`)
 

@@ -12,7 +12,9 @@ A lean, cross-harness Agent Skill for **Antigravity**, **Claude Code**, **Codex*
 | **Implementer** | `gpt-6.2-sol` (`codex`) | **`xhigh`** (`high` only for small slices) | Implementation, tests, verification, agreed review fixes |
 | **Independent Reviewer** | `gpt-6.2-astra` (`codex`) | **`high`** | Fresh, read-only review per round |
 
-*Refusal fallback: if a `6.2` worker refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry only that step with its predecessor (`gpt-6.1-sol` / `gpt-6-astra`) and then switch back to `6.2` for subsequent steps.*
+**Fallbacks:**
+- *Refusal fallback (single step):* if a `6.2` worker refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry only that step with its predecessor (`gpt-6.1-sol` / `gpt-6-astra`) and then switch back to `6.2` for subsequent steps.
+- *Codex-unavailable / 0 % Codex fallback (Antigravity):* if Codex is unavailable (disabled, missing, out of quota/rate-limited, or outage) or a Codex-free run is requested, notify the user and switch to **Antigravity**: Coordinator & Co-Reviewer `gemini-4-neon` (`high`), Implementer `gemini-4-neon` (`high`, `antigravity`), and Independent Read-Only Reviewer `claude-opus-5-5` (`high`, `antigravity`) — falling back to a fresh read-only `gemini-4-neon` (`high`, `antigravity`) reviewer if `claude-opus-5-5` also hits Antigravity third-party limits.
 
 ```mermaid
 flowchart LR

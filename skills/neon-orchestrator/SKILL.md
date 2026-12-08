@@ -21,20 +21,24 @@ Assign clear roles across models and let each model do what it does best.
 | **Implementer** | `gpt-6.2-sol` (`codex`) | **`xhigh`** (`high` only for small/routine slices) | Implements scoped changes, updates/adds tests, runs verification, applies agreed review fixes. |
 | **Independent Reviewer** | `gpt-6.2-astra` (`codex`) | **`high`** | **Read-only** review of actual diffs and surrounding code; returns concrete findings (`blocker`/`major`/`nit`) and verdict (`approve`/`changes-requested`). Never edits files. |
 
-Honor explicit user overrides for models or reasoning effort. If `gpt-6.2-sol` or `gpt-6.2-astra` is unavailable, stop and tell the user — never silently substitute another model, except for the refusal fallback below.
+Honor explicit user overrides for models or reasoning effort. Never silently substitute unapproved models — use only the two approved fallbacks below, and if the fallback is also unavailable, stop and escalate to the user.
 
-**Refusal fallback**: If `gpt-6.2-sol` or `gpt-6.2-astra` refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry **only that step** with its predecessor at the same reasoning effort (`gpt-6.2-sol` → `gpt-6.1-sol`, `gpt-6.2-astra` → `gpt-6-astra`). Once that step completes, immediately switch back to `gpt-6.2-sol` / `gpt-6.2-astra` for all subsequent steps. If the predecessor also refuses or is unavailable, stop and escalate to the user.
+- **Refusal fallback (single step)**: If `gpt-6.2-sol` or `gpt-6.2-astra` refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry **only that step** with its predecessor at the same reasoning effort (`gpt-6.2-sol` → `gpt-6.1-sol`, `gpt-6.2-astra` → `gpt-6-astra`), then immediately switch back to `6.2` for subsequent steps.
+- **Codex-unavailable / 0 % Codex fallback (Antigravity)**: If Codex is unavailable (disabled, missing, out of quota/rate-limited, or outage) or the user requests a Codex-free run, notify the user and switch to the **Antigravity** lineup:
+  - **Coordinator & Co-Reviewer**: `gemini-4-neon` (`high`) *(or active agent)*
+  - **Implementer**: `gemini-4-neon` (`high`, `antigravity`) — still delegated as a separate worker, never coded directly by the Coordinator
+  - **Independent Reviewer**: `claude-opus-5-5` (`high`, `antigravity`) — fresh read-only review per round. If `claude-opus-5-5` hits a limit or is unavailable (e.g., Antigravity third-party limits), notify the user and use a fresh read-only `gemini-4-neon` (`high`, `antigravity`) worker instead.
 
 ## Core Principles
 
-- **Stay in the coordinator role**: Delegate all production/test code edits and review fixes to `gpt-6.2-sol` unless the user explicitly asks you to edit directly.
+- **Stay in the coordinator role**: Delegate all production/test code edits and review fixes to the Implementer unless the user explicitly asks you to edit directly.
 - **Scale naturally to large tasks**: Break big work into coherent, meaningful slices; avoid micro-delegation and redundant context gathering. Use worktree isolation only for truly independent parallel slices.
 - **Self-contained briefs, concise reports**: Delegated workers have no parent history. Pass clear goals, relevant paths, constraints, and verification expectations — never secrets. Ask for compact reports (changes, exact verification commands run with real pass/fail outcomes — never claim unrun checks, actionable findings, open blockers) that reference files and evidence instead of pasting logs or large code excerpts.
-- **Proportionate verification**: Match checks to the round — use targeted verification for intermediate and fix rounds, and reserve expensive full builds or test suites for final sign-off. Have Astra review diffs and Sol's verification evidence instead of repeating heavy runs unless needed.
-- **Persistent handoffs**: For multi-session work, keep milestones, decisions, verification evidence, and next steps in the project's existing planning/handoff docs (you may update handoff/status Markdown directly instead of spinning up Sol) and reuse them when resuming.
-- **Dual, unbiased review**: After Sol finishes and checks pass, launch a **fresh** read-only `gpt-6.2-astra` (`high`) review and **also inspect the diff yourself** — focusing on architecture, correctness, integration boundaries, and high-risk changes — before anchoring on Astra's output. Never reuse an old review thread.
-- **Arbitrate, don't relay**: Combine Astra's findings with your own review, add your own calls or objections, drop false positives/nits, and give Sol one clear, unified fix brief.
-- **Know when to stop**: Re-review fixes with a fresh Astra session (include settled decisions/constraints as facts, not your own verdict) until clean. After 2 fix rounds, only pursue `blocker`/`major` bugs or regressions; escalate genuine tradeoffs or persistent blockers to the user instead of looping endlessly.
+- **Proportionate verification**: Match checks to the round — use targeted verification for intermediate and fix rounds, and reserve expensive full builds or test suites for final sign-off. Have the Reviewer inspect diffs and the Implementer's verification evidence instead of repeating heavy runs unless needed.
+- **Persistent handoffs**: For multi-session work, keep milestones, decisions, verification evidence, and next steps in the project's existing planning/handoff docs (you may update handoff/status Markdown directly instead of spinning up the Implementer) and reuse them when resuming.
+- **Dual, unbiased review**: After the Implementer finishes and checks pass, launch a **fresh** read-only Reviewer and **also inspect the diff yourself** — focusing on architecture, correctness, integration boundaries, and high-risk changes — before anchoring on the Reviewer's output. Never reuse an old review thread.
+- **Arbitrate, don't relay**: Combine the Reviewer's findings with your own review, add your own calls or objections, drop false positives/nits, and give the Implementer one clear, unified fix brief.
+- **Know when to stop**: Re-review fixes with a fresh Reviewer session (include settled decisions/constraints as facts, not your own verdict) until clean. After 2 fix rounds, only pursue `blocker`/`major` bugs or regressions; escalate genuine tradeoffs or persistent blockers to the user instead of looping endlessly.
 
 ## Dispatch by Harness
 
