@@ -9,19 +9,19 @@ A lean, cross-harness Agent Skill for **Antigravity**, **Claude Code**, **Codex*
 | Role | Model | Default Effort | Scope |
 | :--- | :--- | :--- | :--- |
 | **Coordinator & Co-Reviewer** | Active agent (recommended: **Gemini 4 Neon**) | **`high`** (always `high` for Neon 4) | Coordinates, reviews independently, arbitrates findings, makes decisions — no direct production coding |
-| **Implementer** | `gpt-6.2-sol` (`codex`) | **`xhigh`** (`high` only for small slices) | Implementation, tests, verification, agreed review fixes |
-| **Independent Reviewer** | `gpt-6.2-astra` (`codex`) | **`high`** | Fresh, read-only review per round |
+| **Implementer** | **`gpt-6.3-astra`** (`codex`) — complex, architectural, UI/design/3D/game<br>**`gpt-6.2-sol`** (`codex`) — routine/standard slices<br>*(optional, Antigravity)* **`gemini-4-neon`** — perf & code reduction | **`high`** (`xhigh` on `6.3-astra` only for hardest problems) | Implementation, tests, verification, agreed review fixes |
+| **Independent Reviewer** | **`gpt-6.3-astra`** (`codex`) — reviews Sol / Neon diffs<br>**`gemini-4-neon`** (`antigravity`) — reviews `6.3-astra` diffs *(fallback: fresh `gpt-6.3-astra` in Codex-only harnesses)* | **`high`** | Fresh, read-only review per round |
 
 **Fallbacks:**
-- *Refusal fallback (single step):* if a `6.2` worker refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry only that step with its predecessor (`gpt-6.1-sol` / `gpt-6-astra`) and then switch back to `6.2` for subsequent steps.
-- *Codex-unavailable / 0 % Codex fallback (Antigravity):* if Codex is unavailable (disabled, missing, out of quota/rate-limited, or outage) or a Codex-free run is requested, notify the user and switch to **Antigravity**: Coordinator & Co-Reviewer `gemini-4-neon` (`high`), Implementer `gemini-4-neon` (`high`, `antigravity`), and Independent Read-Only Reviewer `claude-opus-5-5` (`high`, `antigravity`) — falling back to a fresh read-only `gemini-4-neon` (`high`, `antigravity`) reviewer if `claude-opus-5-5` also hits Antigravity third-party limits.
+- *Refusal fallback (single step):* if a Codex worker refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry only that step with a predecessor (`gpt-6.3-astra` → `gpt-6.2-astra` or `gpt-6-astra`, `gpt-6.2-sol` → `gpt-6.1-sol`) and then switch back for subsequent steps.
+- *Codex-unavailable / 0 % Codex fallback (Antigravity):* if Codex is unavailable (disabled, missing, out of quota/rate-limited, or outage) or a Codex-free run is requested, notify the user and switch to **Antigravity**: Coordinator & Co-Reviewer `gemini-4-neon` (`high`), separate Implementer `gemini-4-neon` (`high`, `antigravity`), and fresh read-only Reviewer `gemini-4-neon` (`high`, `antigravity`).
 
 ```mermaid
 flowchart LR
     U[User] --> N["Coordinator & Co-Reviewer<br/>(Gemini 4 Neon · high)"]
-    N -->|Implement / Fix| S["Implementer<br/>(gpt-6.2-sol · xhigh)"]
+    N -->|Implement / Fix| S["Implementer<br/>(gpt-6.3-astra complex · gpt-6.2-sol routine · opt. Neon)"]
     S -->|Diff + Checks| N
-    N -->|Fresh Read-Only Review| A["Reviewer<br/>(gpt-6.2-astra · high)"]
+    N -->|Fresh Read-Only Review| A["Reviewer<br/>(gpt-6.3-astra for Sol/Neon · Neon for Astra · high)"]
     N -.->|Own Review & Decisions| N
     A -->|Findings| N
     N -->|Handoff| U

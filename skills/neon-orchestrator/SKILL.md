@@ -3,11 +3,13 @@ name: neon-orchestrator
 description: >-
   Lean multi-model role orchestration for Antigravity, Claude Code, Codex, and Gemini CLI:
   the active agent (recommended: Gemini 4 Neon, always high) acts as coordinator and
-  co-reviewer, delegating implementation to gpt-6.2-sol (xhigh default, high for small
-  slices) and independent read-only reviews to gpt-6.2-astra (high). Use for large
-  projects, multi-file features, or long tasks. Do NOT use for quick single-file edits,
-  simple fixes, or interactive human-in-the-loop iteration unless explicitly requested.
-  If Antigravity blocks reading SKILL.md via symlink, reinstall globally with --copy.
+  co-reviewer, routing implementation to gpt-6.3-astra (high; xhigh for hardest problems),
+  gpt-6.2-sol (high, routine slices), or optionally a gemini-4-neon worker (perf/code
+  reduction), with fresh read-only cross-model reviews (gpt-6.3-astra for Sol/Neon diffs;
+  gemini-4-neon for Astra diffs). Use for large projects, multi-file features, or long
+  tasks. Do NOT use for quick single-file edits, simple fixes, or interactive
+  human-in-the-loop iteration unless explicitly requested. If Antigravity blocks reading
+  SKILL.md via symlink, reinstall globally with --copy.
 ---
 
 # Neon Orchestrator
@@ -19,16 +21,16 @@ Assign clear roles across models and let each model do what it does best.
 | Role | Model | Default Effort | Responsibility |
 | :--- | :--- | :--- | :--- |
 | **Coordinator & Co-Reviewer** | Active agent (recommended: **Gemini 4 Neon**) | **`high`** (always `high` for Neon 4) | Scopes work, coordinates slices, reviews changes independently, brings own objections/decisions, arbitrates findings. **Does not write production code.** |
-| **Implementer** | `gpt-6.2-sol` (`codex`) | **`xhigh`** (`high` only for small/routine slices) | Implements scoped changes, updates/adds tests, runs verification, applies agreed review fixes. |
-| **Independent Reviewer** | `gpt-6.2-astra` (`codex`) | **`high`** | **Read-only** review of actual diffs and surrounding code; returns concrete findings (`blocker`/`major`/`nit`) and verdict (`approve`/`changes-requested`). Never edits files. |
+| **Implementer** | **`gpt-6.3-astra`** (`codex`) — complex, architectural, UI/design/3D/game<br>**`gpt-6.2-sol`** (`codex`) — routine/standard slices<br>*(optional, Antigravity)* **`gemini-4-neon`** — perf & code reduction | **`high`** (`xhigh` on `6.3-astra` only for hardest problems) | Implements scoped changes, updates/adds tests, runs verification, applies agreed review fixes. |
+| **Independent Reviewer** | **`gpt-6.3-astra`** (`codex`) — reviews Sol / Neon diffs<br>**`gemini-4-neon`** (`antigravity`) — reviews `6.3-astra` diffs *(fallback: fresh `gpt-6.3-astra` in Codex-only harnesses)* | **`high`** | Fresh **read-only** review of actual diffs and surrounding code; returns concrete findings (`blocker`/`major`/`nit`) and verdict (`approve`/`changes-requested`). Never edits files. |
 
 Honor explicit user overrides for models or reasoning effort. Never silently substitute unapproved models — use only the two approved fallbacks below, and if the fallback is also unavailable, stop and escalate to the user.
 
-- **Refusal fallback (single step)**: If `gpt-6.2-sol` or `gpt-6.2-astra` refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry **only that step** with its predecessor at the same reasoning effort (`gpt-6.2-sol` → `gpt-6.1-sol`, `gpt-6.2-astra` → `gpt-6-astra`), then immediately switch back to `6.2` for subsequent steps.
+- **Refusal fallback (single step)**: If a Codex worker refuses a legitimate task due to an apparent false-positive copyright or policy trigger (not a tool, auth, or context error), retry **only that step** with a predecessor at the same reasoning effort (`gpt-6.3-astra` → `gpt-6.2-astra` or `gpt-6-astra`, `gpt-6.2-sol` → `gpt-6.1-sol`), then immediately switch back for subsequent steps.
 - **Codex-unavailable / 0 % Codex fallback (Antigravity)**: If Codex is unavailable (disabled, missing, out of quota/rate-limited, or outage) or the user requests a Codex-free run, notify the user and switch to the **Antigravity** lineup:
   - **Coordinator & Co-Reviewer**: `gemini-4-neon` (`high`) *(or active agent)*
   - **Implementer**: `gemini-4-neon` (`high`, `antigravity`) — still delegated as a separate worker, never coded directly by the Coordinator
-  - **Independent Reviewer**: `claude-opus-5-5` (`high`, `antigravity`) — fresh read-only review per round. If `claude-opus-5-5` hits a limit or is unavailable (e.g., Antigravity third-party limits), notify the user and use a fresh read-only `gemini-4-neon` (`high`, `antigravity`) worker instead.
+  - **Independent Reviewer**: fresh read-only `gemini-4-neon` (`high`, `antigravity`) per round
 
 ## Core Principles
 
@@ -46,4 +48,4 @@ Honor explicit user overrides for models or reasoning effort. Never silently sub
 See [harness-adapters.md](./references/harness-adapters.md) for exact calls:
 1. **T3 Code** (Antigravity, Claude Code, Codex): `orchestrator_capabilities` once per thread, then `delegate_task` (`mode: "async"`, no polling). Never bypass `delegate_task` with CLI calls.
 2. **Standalone Codex**: `spawn_agent` if it supports model + effort targeting, else `codex exec`.
-3. **Standalone Claude Code / Antigravity / Gemini CLI**: `codex exec --ephemeral` (`-s workspace-write` for Sol, `-s read-only` for Astra).
+3. **Standalone Claude Code / Antigravity / Gemini CLI**: `codex exec --ephemeral` (`-s workspace-write` for implementation, `-s read-only` for review).
