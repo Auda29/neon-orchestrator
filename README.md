@@ -32,8 +32,11 @@ flowchart LR
 ### Global (all four harnesses)
 
 ```bash
-npx skills add Auda29/neon-orchestrator -g -a antigravity -a claude-code -a codex -a gemini-cli
+npx skills add Auda29/neon-orchestrator -g --copy -a antigravity -a claude-code -a codex -a gemini-cli
 ```
+
+> [!NOTE]
+> `--copy` is required for **Antigravity** global installs: by default, `npx skills add` creates a symlink to `~/.agents/skills/neon-orchestrator`, which Antigravity's `read_file` protection boundary blocks after resolving symlinks. Copying places the files directly in `~/.gemini/config/skills/neon-orchestrator` and records `"installMode": "copy"` in `~/.agents/.skill-lock.json` so future `npx skills update` runs keep working.
 
 ### Project-local
 

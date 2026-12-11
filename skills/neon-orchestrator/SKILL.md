@@ -7,6 +7,7 @@ description: >-
   slices) and independent read-only reviews to gpt-6.2-astra (high). Use for large
   projects, multi-file features, or long tasks. Do NOT use for quick single-file edits,
   simple fixes, or interactive human-in-the-loop iteration unless explicitly requested.
+  If Antigravity blocks reading SKILL.md via symlink, reinstall globally with --copy.
 ---
 
 # Neon Orchestrator
